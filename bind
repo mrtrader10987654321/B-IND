@@ -1,0 +1,54 @@
+import yfinance as yf
+import pandas as pd
+import plotly.graph_objects as go
+
+# 1. Download Data
+df = yf.download("BTC-USD", period="1d", interval="15m")
+
+# 2. Define Green Candle
+df['is_green'] = df['Close'] > df['Open']
+
+# 3. Check 3 consecutive green candles
+df['three_green'] = (
+    df['is_green'] &
+    df['is_green'].shift(1) &
+    df['is_green'].shift(2)
+)
+
+# 4. Average of 3 LOWS
+df['avg_level'] = (
+    df['Low'] +
+    df['Low'].shift(1) +
+    df['Low'].shift(2)
+) / 3
+
+# 5. Signal Level
+df['signal_level'] = df['avg_level'].where(df['three_green']).ffill()
+
+df.dropna(inplace=True)
+
+# --- Visualization ---
+fig = go.Figure()
+
+fig.add_trace(go.Candlestick(
+    x=df.index,
+    open=df['Open'],
+    high=df['High'],
+    low=df['Low'],
+    close=df['Close'],
+    name='Market'
+))
+
+fig.add_trace(go.Scatter(
+    x=df.index,
+    y=df['signal_level'],
+    line=dict(color='royalblue', width=2, dash='dash'),
+    name='3-Green Low Average'
+))
+
+fig.update_layout(
+    title="3 Green Candles LOW Average Level (15m)",
+    xaxis_rangeslider_visible=False
+)
+
+fig.show()
